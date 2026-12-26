@@ -149,6 +149,27 @@ def connection(db_path: Path | str | None = None) -> Iterator[sqlite3.Connection
         conn.close()
 
 
+@contextmanager
+def transaction(db_path: Path | str | None = None) -> Iterator[sqlite3.Connection]:
+    """Connection inside BEGIN IMMEDIATE: the write lock is taken before the first read.
+
+    Use it when a decision is read and written in one step (for example: read the current station, check the
+    answer, advance). Another connection cannot change the game in between.
+    """
+    conn = connect(db_path)
+    conn.isolation_level = None  # manage the transaction explicitly
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        conn.execute("COMMIT")
+    finally:
+        conn.close()
+
+
 def _station_row(s: Station) -> dict[str, Any]:
     return {
         "id": s.id,
