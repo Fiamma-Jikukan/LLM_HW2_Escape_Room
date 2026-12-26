@@ -14,6 +14,7 @@ Blocks.
 | `report.md` | The report (Hebrew): story and stations, puzzles and solutions, tools, database, game state, model vs. code, test results, limitations |
 | `escape_room/` | The game code (see "Project layout") |
 | `test_results/` | Offline test output and the live acceptance test results |
+| `בינה מלאכותית יוצרת מטלה 2 סרטון הדגמה.zip` | The demo recording: one full game in the interface (unzip to get the video) |
 | `media/` | The generated station images and voice messages (cached, so the game runs without generating them again) |
 
 ---
