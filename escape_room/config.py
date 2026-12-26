@@ -14,7 +14,8 @@ DB_PATH = DATA_DIR / "escape_room.db"
 # Chat and tool calling: Claude through Anthropic's OpenAI-compatible endpoint.
 CHAT_MODEL = "claude-sonnet-5-5"
 ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1/"
-CHAT_MAX_TOKENS = 800
+CHAT_MAX_TOKENS = 2000       # Claude 5 models think by default, and thinking counts toward this limit
+CHAT_TIMEOUT_SECONDS = 60
 
 # Station illustrations: an image model on OpenRouter. It returns JPEG bytes as base64.
 IMAGE_MODEL = "google/gemini-3.1-flash-lite-image"
