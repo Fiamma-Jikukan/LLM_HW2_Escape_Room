@@ -287,6 +287,27 @@ def check_answer(game_id: str, answer: str, db_path: DbPath = None) -> dict[str,
         return result
 
 
+def station_record(game_id: str, db_path: DbPath = None, limit: int = 8) -> dict[str, Any]:
+    """What already happened at the current station: the answers checked (with results) and the hints released.
+
+    Safe to give to the model: it holds only the player's own answers and hints that were already shown. The chat
+    history carries only text, so without this record the model would not know these facts on the next turn.
+    """
+    with db.connection(db_path) as conn:
+        game_row, station, progress = _current(conn, game_id)
+        if game_row["finished"]:
+            return {"answers": [], "hints": []}
+        answers = conn.execute(
+            "SELECT answer, correct FROM answer_log WHERE game_id = ? AND station_id = ? ORDER BY id DESC LIMIT ?",
+            (game_id, station["id"], limit),
+        ).fetchall()
+        hints = db.get_hints(conn, station["id"])[: progress["hints_used"]]
+        return {
+            "answers": [{"answer": r["answer"], "correct": bool(r["correct"])} for r in reversed(answers)],
+            "hints": hints,
+        }
+
+
 def summary(game_id: str, db_path: DbPath = None) -> dict[str, Any]:
     """Attempts and hints per station, totals, and whether the game is finished."""
     with db.connection(db_path) as conn:

@@ -227,10 +227,10 @@ STATIONS: tuple[Station, ...] = (
         ),
         image_prompt=(
             "A university demo hall during setup for a project showcase, several booths with tablecloths and "
-            "laptops, string lights overhead, a small stage, a cleaning cart, an emergency exit door on one "
-            "wall. Lively evening atmosphere, detailed storybook illustration style. Keep the lower-right corner "
-            "of the picture calm and simple. Absolutely no text, letters, numbers, labels or signs anywhere in "
-            "the image."
+            "laptops, string lights overhead, a small stage, a cleaning cart, a few students setting up. "
+            "Lively evening atmosphere, detailed storybook illustration style. No doors, exit signs or boxes in "
+            "view. Keep the lower-right corner of the picture calm and simple. Absolutely no text, letters, "
+            "numbers, labels or signs anywhere in the image."
         ),
         overlay={
             "type": "floor_plan",

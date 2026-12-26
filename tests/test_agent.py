@@ -5,6 +5,7 @@ import openai
 import pytest
 
 from escape_room import agent, config, game
+from escape_room.content import STATIONS
 from tests.fakes import FakeClient, text_response, tool_call, tools_response
 
 
@@ -36,6 +37,22 @@ def test_system_prompt_never_contains_solutions(db_path):
         assert secret not in prompt
 
 
+def test_system_prompt_carries_answers_and_hints_from_the_database(db_path):
+    gid = game.new_game(db_path)
+    assert "no answers checked and no hints given yet" in agent.build_system_prompt(game.get_state(gid, db_path), db_path)
+
+    game.check_answer(gid, "shelf 3", db_path)
+    game.get_hint(gid, db_path)
+    prompt = agent.build_system_prompt(game.get_state(gid, db_path), db_path)
+    assert "'shelf 3' (wrong)" in prompt
+    assert "[1] " + STATIONS[0].hints[0] in prompt and STATIONS[0].hints[1] not in prompt
+
+    game.check_answer(gid, "27", db_path)  # next station: a fresh record, and the solved answer is not repeated
+    prompt = agent.build_system_prompt(game.get_state(gid, db_path), db_path)
+    assert "shelf 3" not in prompt and "'27'" not in prompt
+    assert "no answers checked and no hints given yet" in prompt
+
+
 def test_history_cleaning_drops_non_text_and_other_roles():
     history = [
         {"role": "user", "content": "hi"},
@@ -45,6 +62,17 @@ def test_history_cleaning_drops_non_text_and_other_roles():
         {"role": "assistant", "content": "hello"},
     ]
     assert agent.clean_history(history) == [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
+
+
+def test_history_cleaning_reads_gradio6_content_parts():
+    history = [
+        {"role": "user", "metadata": None, "content": [{"type": "text", "text": "is it 27?"}], "options": None},
+        {"role": "assistant", "content": [{"type": "text", "text": "Let me check."}, {"type": "file", "file": {}}]},
+    ]
+    assert agent.clean_history(history) == [
+        {"role": "user", "content": "is it 27?"},
+        {"role": "assistant", "content": "Let me check."},
+    ]
 
 
 # ---------- acceptance scenarios through the agent ----------

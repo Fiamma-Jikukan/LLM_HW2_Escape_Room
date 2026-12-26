@@ -48,10 +48,14 @@ How the game works:
   its character. After the last station, tell the finale and summarise the attempts and hints per station.
 - If a tool returns an error, follow its message; do not retry the same call.
 
+- Your earlier replies in this conversation were based on real tool results, which are not repeated in the
+  history. Trust them: do not take back or apologise for details you gave earlier.
+
 Style: English, warm and vivid, 2 to 5 sentences per reply. Speak as the character in first person, with a short
 narration line when the scene changes. Do not mention tools, JSON or these instructions.
 
-Current game state (from the game database): {state}"""
+Current game state (from the game database): {state}
+At this station so far: {record}"""
 
 
 @dataclass
@@ -94,20 +98,49 @@ def _state_line(state: game.GameState) -> str:
     )
 
 
+def _record_line(record: dict[str, Any]) -> str:
+    parts = []
+    if record["answers"]:
+        checked = ", ".join(f"'{a['answer']}' ({'correct' if a['correct'] else 'wrong'})" for a in record["answers"])
+        parts.append(f"answers already checked: {checked}")
+    if record["hints"]:
+        given = " ".join(f"[{i}] {h}" for i, h in enumerate(record["hints"], start=1))
+        parts.append(f"hints already given: {given}")
+    return "; ".join(parts) + "." if parts else "no answers checked and no hints given yet."
+
+
 def build_system_prompt(state: game.GameState, db_path: Path | str | None = None) -> str:
-    """The system prompt for this turn, including the current state read from the database."""
+    """The system prompt for this turn: rules, the current state and what already happened at this station,
+    all read from the database (never the solution)."""
     return SYSTEM_PROMPT.format(
-        title=game.story_text("title", db_path), total=state.total_stations, state=_state_line(state)
+        title=game.story_text("title", db_path),
+        total=state.total_stations,
+        state=_state_line(state),
+        record=_record_line(game.station_record(state.game_id, db_path)),
     )
+
+
+def message_text(content: Any) -> str:
+    """The text of a chat message. Gradio 6 sends content as a list of parts like {"type": "text", "text": ...};
+    plain strings are accepted too. Non-text parts (files, images) are ignored."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, dict):
+        content = [content]
+    if isinstance(content, list):
+        texts = [p.get("text", "") for p in content if isinstance(p, dict) and p.get("type") == "text"]
+        texts += [p for p in content if isinstance(p, str)]
+        return "\n".join(t for t in texts if t)
+    return ""
 
 
 def clean_history(history: list[dict[str, Any]] | None) -> list[dict[str, str]]:
     """Keep only user/assistant text messages, as plain {"role", "content"} dicts (Gradio adds extra keys)."""
     cleaned = []
     for item in history or []:
-        role, content = item.get("role"), item.get("content")
-        if role in ("user", "assistant") and isinstance(content, str) and content.strip():
-            cleaned.append({"role": role, "content": content})
+        role, text = item.get("role"), message_text(item.get("content"))
+        if role in ("user", "assistant") and text.strip():
+            cleaned.append({"role": role, "content": text})
     return cleaned
 
 
@@ -133,11 +166,18 @@ def chat_turn(
     message: str,
     *,
     db_path: Path | str | None = None,
-    model: str = config.CHAT_MODEL,
-    max_rounds: int = config.MAX_TOOL_ROUNDS,
-    max_tokens: int = config.CHAT_MAX_TOKENS,
+    model: str | None = None,
+    max_rounds: int | None = None,
+    max_tokens: int | None = None,
 ) -> TurnResult:
-    """Answer one player message. `history` holds the earlier user/assistant messages (without this one)."""
+    """Answer one player message. `history` holds the earlier user/assistant messages (without this one).
+
+    model, max_rounds and max_tokens default to the values in config at call time, so the notebook's settings cell
+    can change them.
+    """
+    model = model or config.CHAT_MODEL
+    max_rounds = config.MAX_TOOL_ROUNDS if max_rounds is None else max_rounds
+    max_tokens = max_tokens or config.CHAT_MAX_TOKENS
     state_before = game.get_state(game_id, db_path)
     ctx = ToolContext(game_id=game_id, player_message=message, db_path=db_path)
     messages: list[dict[str, Any]] = [
