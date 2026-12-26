@@ -1,8 +1,8 @@
 # Python 3.12 (tested with 3.12.12)
-openai          # Claude through Anthropic's OpenAI-compatible endpoint (chat + tool calling)
-google-genai    # Gemini image generation and text-to-speech
-gradio          # Blocks UI
-pillow          # draw puzzle clues on the generated images
-python-dotenv   # load API keys from .env
-ipykernel       # run the notebook in this venv
-pytest          # offline tests
+openai==3.76.1          # Claude through Anthropic's OpenAI-compatible endpoint (chat + tool calling)
+google-genai==3.12.0    # Gemini text-to-speech
+gradio==6.34.0          # Blocks UI
+pillow==13.0.0          # draw puzzle clues on the generated images
+python-dotenv==1.2.4    # load API keys from .env
+ipykernel==7.4.0        # run the notebook in this venv
+pytest==9.2.0           # offline tests
